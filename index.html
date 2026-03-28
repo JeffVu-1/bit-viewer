@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bit Sequence Viewer</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: #ffffff;
+            color: #000000;
+        }
+
+        .controls-wrapper {
+            display: flex;
+            justify-content: center;
+            width: 100%;
+        }
+
+        .controls {
+            margin-bottom: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            align-items: flex-start;
+        }
+
+        .input-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .input-label {
+            width: 45px;
+            text-align: right;
+            display: inline-block;
+            font-weight: normal;
+        }
+
+        .controls input[type="text"] {
+            font-family: monospace;
+            padding: 4px;
+            width: 300px;
+        }
+
+        .bit-container {
+            display: flex;
+            flex-direction: row;
+            justify-content: center;
+            border: 1px solid #ccc;
+            padding: 10px;
+            background-color: #f9f9f9;
+        }
+
+        .bit-cell-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 0 1px;
+        }
+
+        .bit-label {
+            font-size: 10px;
+            color: #555;
+            margin-bottom: 4px;
+        }
+
+        .bit-cell {
+            width: 14px;
+            height: 20px;
+            border: 1px solid #999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: monospace;
+            font-size: 12px;
+            background-color: #fff;
+        }
+
+        .bit-1 {
+            background-color: #e0e0e0;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h2>Bit Sequence Viewer</h2>
+
+    <div class="controls-wrapper">
+        <div class="controls">
+            <div class="input-row">
+                <label class="input-label" for="hexInput">Hex:</label>
+                <input type="text" id="hexInput" value="900407BB" autocomplete="off">
+                <label style="margin-left: 15px;" for="bitLength">Length:
+                    <select id="bitLength">
+                        <option value="1">1</option>
+                        <option value="2">2</option>
+                        <option value="4">4</option>
+                        <option value="8">8</option>
+                        <option value="16">16</option>
+                        <option value="32" selected>32</option>
+                        <option value="64">64</option>
+                    </select>
+                </label>
+            </div>
+            <div class="input-row">
+                <label class="input-label" for="bitInput">Bits:</label>
+                <input type="text" id="bitInput" value="10010000000001000000011110111011" autocomplete="off">
+            </div>
+        </div>
+    </div>
+
+    <div class="bit-container" id="bitDisplay">
+    </div>
+
+    <script>
+        const hexInput = document.getElementById('hexInput');
+        const bitInput = document.getElementById('bitInput');
+        const bitLength = document.getElementById('bitLength');
+        const bitDisplay = document.getElementById('bitDisplay');
+
+        function hexToBin(hex) {
+            let bin = '';
+            for (let i = 0; i < hex.length; i++) {
+                let val = parseInt(hex[i], 16);
+                if (isNaN(val)) continue;
+                bin += val.toString(2).padStart(4, '0');
+            }
+            return bin;
+        }
+
+        function binToHex(bin) {
+            if (!bin) return '';
+            let paddedBin = bin;
+            while (paddedBin.length % 4 !== 0) {
+                paddedBin = '0' + paddedBin;
+            }
+            let hex = '';
+            for (let i = 0; i < paddedBin.length; i += 4) {
+                let chunk = paddedBin.substring(i, i + 4);
+                hex += parseInt(chunk, 2).toString(16);
+            }
+            return hex.toUpperCase();
+        }
+
+        function renderBits() {
+            let rawValue = bitInput.value.replace(/[^01]/g, '');
+            const length = parseInt(bitLength.value, 10);
+
+            if (rawValue.length > length) {
+                rawValue = rawValue.slice(rawValue.length - length);
+            } else if (rawValue.length < length) {
+                rawValue = rawValue.padStart(length, '0');
+            }
+
+            bitDisplay.innerHTML = '';
+
+            for (let i = 0; i < length; i++) {
+                const bitIndex = length - 1 - i;
+                const bitValue = rawValue[i];
+
+                const wrapper = document.createElement('div');
+                wrapper.className = 'bit-cell-wrapper';
+
+                const label = document.createElement('div');
+                label.className = 'bit-label';
+                label.textContent = bitIndex;
+
+                const cell = document.createElement('div');
+                cell.className = 'bit-cell' + (bitValue === '1' ? ' bit-1' : '');
+                cell.textContent = bitValue;
+
+                wrapper.appendChild(label);
+                wrapper.appendChild(cell);
+                bitDisplay.appendChild(wrapper);
+            }
+        }
+
+        function onHexInput() {
+            let hex = hexInput.value.replace(/[^0-9a-fA-F]/g, '');
+            let bin = hexToBin(hex);
+            bitInput.value = bin;
+            renderBits();
+        }
+
+        function onBitInput() {
+            let bin = bitInput.value.replace(/[^01]/g, '');
+            hexInput.value = binToHex(bin);
+            renderBits();
+        }
+
+        function onLengthChange() {
+            renderBits();
+        }
+
+        hexInput.addEventListener('input', onHexInput);
+        bitInput.addEventListener('input', onBitInput);
+        bitLength.addEventListener('change', onLengthChange);
+
+        renderBits();
+    </script>
+</body>
+
+</html>
