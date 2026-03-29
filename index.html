@@ -37,7 +37,7 @@
         }
 
         .input-label {
-            width: 45px;
+            width: 65px;
             text-align: right;
             display: inline-block;
             font-weight: normal;
@@ -71,6 +71,12 @@
             margin-bottom: 4px;
         }
 
+        .bit-sub-label {
+            font-size: 10px;
+            color: #888;
+            margin-top: 4px;
+        }
+
         .bit-cell {
             width: 14px;
             height: 20px;
@@ -81,11 +87,21 @@
             font-family: monospace;
             font-size: 12px;
             background-color: #fff;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .bit-cell:hover {
+            background-color: #f0f0f0;
         }
 
         .bit-1 {
             background-color: #e0e0e0;
             font-weight: bold;
+        }
+        
+        .bit-1:hover {
+            background-color: #d0d0d0;
         }
     </style>
 </head>
@@ -97,7 +113,7 @@
     <div class="controls-wrapper">
         <div class="controls">
             <div class="input-row">
-                <label class="input-label" for="hexInput">Hex:</label>
+                <label class="input-label" for="hexInput">Hex (BE):</label>
                 <input type="text" id="hexInput" value="900407BB" autocomplete="off">
                 <label style="margin-left: 15px;" for="bitLength">Length:
                     <select id="bitLength">
@@ -110,6 +126,15 @@
                         <option value="64">64</option>
                     </select>
                 </label>
+                <button type="button" id="resetBtn" style="margin-left: 15px; padding: 4px 8px; cursor: pointer;">Reset</button>
+            </div>
+            <div class="input-row">
+                <label class="input-label" for="hexInputLE">Hex (LE):</label>
+                <input type="text" id="hexInputLE" value="BB070490" autocomplete="off">
+            </div>
+            <div class="input-row">
+                <label class="input-label" for="decInput">Dec:</label>
+                <input type="text" id="decInput" value="2416158651" autocomplete="off">
             </div>
             <div class="input-row">
                 <label class="input-label" for="bitInput">Bits:</label>
@@ -121,11 +146,46 @@
     <div class="bit-container" id="bitDisplay">
     </div>
 
+    <div style="margin-top: 30px; width: 100%; max-width: 600px; border-top: 1px solid #ccc; padding-top: 20px; display: flex; flex-direction: column; align-items: center;">
+        <h3>Hex / 4 Calculator</h3>
+        <div class="input-row" style="margin-bottom: 15px;">
+            <label class="input-label" for="calcHexInput" style="width: auto;">Hex:</label>
+            <input type="text" id="calcHexInput" placeholder="Enter hex..." autocomplete="off">
+        </div>
+        <div id="calcSteps" style="width: 100%; min-height: 80px; background: #f9f9f9; border: 1px solid #ddd; padding: 15px; font-family: monospace; white-space: pre-wrap; display: none;"></div>
+    </div>
+
     <script>
         const hexInput = document.getElementById('hexInput');
+        const hexInputLE = document.getElementById('hexInputLE');
+        const decInput = document.getElementById('decInput');
         const bitInput = document.getElementById('bitInput');
         const bitLength = document.getElementById('bitLength');
         const bitDisplay = document.getElementById('bitDisplay');
+        const resetBtn = document.getElementById('resetBtn');
+
+        function updateLE() {
+            const length = parseInt(bitLength.value, 10);
+            if (length < 16) {
+                hexInputLE.value = hexInput.value;
+                return;
+            }
+            
+            let hexCharsNeeded = Math.ceil(length / 4);
+            let hex = hexInput.value.replace(/[^0-9a-fA-F]/g, '');
+            if (hex.length > hexCharsNeeded) {
+                hex = hex.slice(hex.length - hexCharsNeeded);
+            } else {
+                hex = hex.padStart(hexCharsNeeded, '0');
+            }
+            
+            let swappedHex = '';
+            for (let i = hex.length - 2; i >= 0; i -= 2) {
+                swappedHex += hex.substr(i, 2);
+            }
+            
+            hexInputLE.value = swappedHex.toUpperCase();
+        }
 
         function hexToBin(hex) {
             let bin = '';
@@ -178,22 +238,85 @@
                 cell.className = 'bit-cell' + (bitValue === '1' ? ' bit-1' : '');
                 cell.textContent = bitValue;
 
+                cell.addEventListener('click', () => {
+                    const newBitValue = bitValue === '1' ? '0' : '1';
+                    const newRawValue = rawValue.substring(0, i) + newBitValue + rawValue.substring(i + 1);
+                    bitInput.value = newRawValue;
+                    onBitInput();
+                });
+
+                const subLabel = document.createElement('div');
+                subLabel.className = 'bit-sub-label';
+                subLabel.textContent = bitIndex % 16;
+
                 wrapper.appendChild(label);
                 wrapper.appendChild(cell);
+                wrapper.appendChild(subLabel);
                 bitDisplay.appendChild(wrapper);
             }
+            
+            updateLE();
+        }
+
+        function onHexInputLE() {
+            const length = parseInt(bitLength.value, 10);
+            let hex = hexInputLE.value.replace(/[^0-9a-fA-F]/g, '');
+            if (length >= 16) {
+                let hexCharsNeeded = Math.ceil(length / 4);
+                if (hex.length > hexCharsNeeded) {
+                    hex = hex.slice(hex.length - hexCharsNeeded);
+                } else {
+                    hex = hex.padStart(hexCharsNeeded, '0');
+                }
+                let swappedHex = '';
+                for (let i = hex.length - 2; i >= 0; i -= 2) {
+                    swappedHex += hex.substr(i, 2);
+                }
+                hexInput.value = swappedHex;
+            } else {
+                hexInput.value = hex;
+            }
+            onHexInput();
         }
 
         function onHexInput() {
             let hex = hexInput.value.replace(/[^0-9a-fA-F]/g, '');
             let bin = hexToBin(hex);
             bitInput.value = bin;
+            try {
+                decInput.value = hex ? BigInt('0x' + hex).toString(10) : '';
+            } catch (e) {
+                decInput.value = '';
+            }
+            renderBits();
+        }
+
+        function onDecInput() {
+            let dec = decInput.value.replace(/[^0-9]/g, '');
+            if (!dec) {
+                hexInput.value = '';
+                bitInput.value = '';
+            } else {
+                try {
+                    let bigVal = BigInt(dec);
+                    let hex = bigVal.toString(16).toUpperCase();
+                    hexInput.value = hex;
+                    bitInput.value = hexToBin(hex);
+                } catch (e) {
+                    // Ignore invalid BigInt conversion
+                }
+            }
             renderBits();
         }
 
         function onBitInput() {
             let bin = bitInput.value.replace(/[^01]/g, '');
             hexInput.value = binToHex(bin);
+            try {
+                decInput.value = bin ? BigInt('0b' + bin).toString(10) : '';
+            } catch (e) {
+                decInput.value = '';
+            }
             renderBits();
         }
 
@@ -202,10 +325,52 @@
         }
 
         hexInput.addEventListener('input', onHexInput);
+        hexInputLE.addEventListener('input', onHexInputLE);
+        decInput.addEventListener('input', onDecInput);
         bitInput.addEventListener('input', onBitInput);
         bitLength.addEventListener('change', onLengthChange);
+        resetBtn.addEventListener('click', () => {
+            const length = parseInt(bitLength.value, 10);
+            bitInput.value = '0'.repeat(length);
+            hexInput.value = '0'.repeat(Math.ceil(length / 4));
+            decInput.value = '0';
+            
+            renderBits();
+            
+            calcHexInput.value = '';
+            calcHexInput.dispatchEvent(new Event('input'));
+        });
 
         renderBits();
+
+        const calcHexInput = document.getElementById('calcHexInput');
+        const calcSteps = document.getElementById('calcSteps');
+
+        calcHexInput.addEventListener('input', () => {
+            let hex = calcHexInput.value.replace(/[^0-9a-fA-F]/g, '');
+            if (!hex) {
+                calcSteps.style.display = 'none';
+                return;
+            }
+            calcSteps.style.display = 'block';
+            let steps = `Step 1: Read Hex Value -> 0x${hex.toUpperCase()}\n`;
+            try {
+                let dec = BigInt('0x' + hex);
+                steps += `Step 2: Convert to Decimal = ${dec}\n`;
+                
+                let result = dec / 4n;
+                let remainder = dec % 4n;
+                
+                steps += `Step 3: Divide Decimal by 4 = ${result}`;
+                if (remainder !== 0n) {
+                    steps += `\n        (Remainder: ${remainder})`;
+                }
+                
+                calcSteps.textContent = steps;
+            } catch (e) {
+                calcSteps.textContent = "Invalid hex input.";
+            }
+        });
     </script>
 </body>
 
